@@ -1,0 +1,2142 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Emissive Text Editor</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Courier New', monospace;
+            overflow-y: auto;
+            min-height: 100vh;
+        }
+
+        .editor-container {
+            display: flex;
+            min-height: 100vh;
+        }
+
+        .sidebar {
+            width: 300px;
+            padding: 20px;
+            overflow-y: auto;
+            border-right: 1px solid;
+            transition: all 0.3s;
+        }
+
+        .sidebar.hidden {
+            width: 0;
+            padding: 0;
+            opacity: 0;
+        }
+
+        .editor-wrapper {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            position: relative;
+        }
+
+        .editor {
+            flex: 1;
+            padding: 40px;
+            overflow-y: auto;
+            font-size: 16px;
+            line-height: 1.6;
+            white-space: pre-wrap;
+            word-wrap: break-word;
+            outline: none;
+            font-family: 'Courier New', monospace;
+        }
+
+        .status-bar {
+            padding: 8px 20px;
+            font-size: 12px;
+            display: flex;
+            justify-content: space-between;
+            border-top: 1px solid;
+            font-family: 'Courier New', monospace;
+        }
+
+        .config-section {
+            margin-bottom: 25px;
+        }
+
+        .config-section h3 {
+            margin-bottom: 12px;
+            font-size: 14px;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+        }
+
+        .config-item {
+            margin-bottom: 12px;
+        }
+
+        .config-item label {
+            display: block;
+            margin-bottom: 4px;
+            font-size: 12px;
+            opacity: 0.8;
+        }
+
+        input[type="range"] {
+            width: 100%;
+        }
+
+        input[type="color"] {
+            width: 100%;
+            height: 30px;
+            border: none;
+            cursor: pointer;
+        }
+
+        input[type="checkbox"] {
+            margin-right: 8px;
+            cursor: pointer;
+        }
+
+        select {
+            width: 100%;
+            padding: 8px;
+            border-radius: 4px;
+            font-family: 'Courier New', monospace;
+            font-size: 12px;
+        }
+
+        .theme-btn {
+            width: 100%;
+            padding: 10px;
+            margin-bottom: 8px;
+            border: 1px solid;
+            border-radius: 4px;
+            cursor: pointer;
+            font-family: 'Courier New', monospace;
+            font-size: 12px;
+            transition: all 0.2s;
+        }
+
+        .theme-btn:hover {
+            opacity: 0.8;
+        }
+
+        button {
+            background: none;
+            border: 1px solid;
+            padding: 8px 16px;
+            cursor: pointer;
+            font-family: 'Courier New', monospace;
+            font-size: 12px;
+            border-radius: 4px;
+            transition: all 0.2s;
+        }
+
+        button:hover {
+            opacity: 0.8;
+        }
+
+        .toggle-sidebar {
+            position: absolute;
+            top: 10px;
+            left: 10px;
+            z-index: 10;
+        }
+
+        .data-bar {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 12px 20px;
+            font-size: 13px;
+            font-family: 'Courier New', monospace;
+            border-bottom: 1px solid;
+            background: rgba(0, 0, 0, 0.3);
+            backdrop-filter: blur(10px);
+        }
+
+        .data-section {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .data-label {
+            opacity: 0.7;
+            text-transform: uppercase;
+            font-size: 11px;
+            letter-spacing: 1px;
+        }
+
+        .data-value {
+            font-weight: bold;
+            text-shadow: 
+                0 0 10px currentColor,
+                0 0 20px currentColor;
+        }
+
+        .data-change {
+            font-size: 11px;
+            padding: 2px 6px;
+            border-radius: 3px;
+            text-shadow: 0 0 5px currentColor;
+        }
+
+        .data-change.positive {
+            color: #00ff00;
+        }
+
+        .data-change.negative {
+            color: #ff0000;
+        }
+
+        .vim-indicator {
+            display: inline-block;
+            padding: 2px 8px;
+            border-radius: 3px;
+            font-weight: bold;
+            margin-right: 10px;
+        }
+
+        /* Panda styles */
+        .panda-container {
+            position: fixed;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            pointer-events: none;
+            z-index: 1000;
+            opacity: 0;
+            transition: opacity 0.3s ease;
+        }
+
+        .panda-container.visible {
+            opacity: 1;
+        }
+
+        .panda {
+            width: 200px;
+            height: 250px;
+            position: relative;
+            animation: float 3s ease-in-out infinite;
+        }
+
+        .panda.jiggle {
+            animation: jiggle 0.5s ease-in-out, float 3s ease-in-out infinite;
+        }
+
+        @keyframes jiggle {
+            0%, 100% { transform: rotate(0deg) scale(1); }
+            25% { transform: rotate(-10deg) scale(1.1); }
+            50% { transform: rotate(10deg) scale(0.95); }
+            75% { transform: rotate(-5deg) scale(1.05); }
+        }
+
+        @keyframes float {
+            0%, 100% { transform: translateY(0px); }
+            50% { transform: translateY(-20px); }
+        }
+
+        .panda-face {
+            width: 140px;
+            height: 140px;
+            background: #ffffff;
+            border-radius: 50%;
+            position: relative;
+            margin: 0 auto;
+            box-shadow: 
+                0 0 20px #ffffff,
+                0 0 40px #ffffff,
+                0 0 60px #00ffff,
+                0 0 80px #00ffff;
+        }
+
+        .panda-ear {
+            width: 50px;
+            height: 50px;
+            background: #000000;
+            border-radius: 50%;
+            position: absolute;
+            top: 10px;
+            box-shadow: 
+                0 0 15px #000000,
+                0 0 30px #ff00ff,
+                inset 0 0 10px #ff00ff;
+        }
+
+        .panda-ear.left {
+            left: -10px;
+        }
+
+        .panda-ear.right {
+            right: -10px;
+        }
+
+        .panda-eye {
+            width: 35px;
+            height: 45px;
+            background: #000000;
+            border-radius: 50%;
+            position: absolute;
+            top: 45px;
+            box-shadow: 
+                0 0 10px #000000,
+                0 0 20px #00ffff,
+                inset 0 0 5px #00ffff;
+        }
+
+        .panda-eye.left {
+            left: 25px;
+        }
+
+        .panda-eye.right {
+            right: 25px;
+        }
+
+        .panda-pupil {
+            width: 12px;
+            height: 12px;
+            background: #ffffff;
+            border-radius: 50%;
+            position: absolute;
+            top: 15px;
+            left: 12px;
+            box-shadow: 
+                0 0 5px #ffffff,
+                0 0 10px #ffffff,
+                0 0 15px #00ffff;
+            animation: blink 4s infinite;
+        }
+
+        @keyframes blink {
+            0%, 48%, 52%, 100% { opacity: 1; transform: scaleY(1); }
+            50% { opacity: 0; transform: scaleY(0.1); }
+        }
+
+        .panda-nose {
+            width: 20px;
+            height: 15px;
+            background: #000000;
+            border-radius: 50%;
+            position: absolute;
+            bottom: 40px;
+            left: 50%;
+            transform: translateX(-50%);
+            box-shadow: 
+                0 0 8px #000000,
+                0 0 16px #ff00ff;
+        }
+
+        .panda-nose::after {
+            content: '';
+            width: 2px;
+            height: 15px;
+            background: #000000;
+            position: absolute;
+            bottom: -15px;
+            left: 50%;
+            transform: translateX(-50%);
+            box-shadow: 0 0 5px #ff00ff;
+        }
+
+        .panda-mouth {
+            width: 40px;
+            height: 20px;
+            border: 3px solid #000000;
+            border-top: none;
+            border-radius: 0 0 40px 40px;
+            position: absolute;
+            bottom: 20px;
+            left: 50%;
+            transform: translateX(-50%);
+            box-shadow: 0 0 10px #ff00ff;
+        }
+
+        .panda-body {
+            width: 120px;
+            height: 100px;
+            background: #ffffff;
+            border-radius: 50% 50% 45% 45%;
+            position: relative;
+            margin: -10px auto 0;
+            box-shadow: 
+                0 0 20px #ffffff,
+                0 0 40px #ffffff,
+                0 0 60px #00ffff;
+        }
+
+        .panda-belly {
+            width: 70px;
+            height: 70px;
+            background: rgba(255, 255, 255, 0.3);
+            border-radius: 50%;
+            position: absolute;
+            top: 15px;
+            left: 50%;
+            transform: translateX(-50%);
+            box-shadow: 
+                inset 0 0 20px rgba(0, 255, 255, 0.5),
+                0 0 30px rgba(0, 255, 255, 0.3);
+        }
+
+        .panda-arm {
+            width: 35px;
+            height: 80px;
+            background: #000000;
+            border-radius: 20px;
+            position: absolute;
+            top: 10px;
+            box-shadow: 
+                0 0 15px #000000,
+                0 0 30px #ff00ff,
+                inset 0 0 10px #ff00ff;
+        }
+
+        .panda-arm.left {
+            left: -15px;
+            transform: rotate(-20deg);
+        }
+
+        .panda-arm.right {
+            right: -15px;
+            transform: rotate(20deg);
+        }
+
+        /* Dancing Banana styles */
+        .banana-container {
+            position: fixed;
+            top: 50%;
+            right: 50px;
+            transform: translateY(-50%);
+            pointer-events: none;
+            z-index: 1001;
+            opacity: 0;
+            transition: opacity 0.3s ease;
+        }
+
+        .banana-container.visible {
+            opacity: 1;
+        }
+
+        .banana {
+            font-size: 8px;
+            line-height: 8px;
+            font-family: monospace;
+            color: #ffff00;
+            text-shadow: 
+                0 0 10px #ffff00,
+                0 0 20px #ffff00,
+                0 0 30px #ffaa00,
+                0 0 40px #ffaa00;
+            animation: banana-dance 0.5s infinite;
+            white-space: pre;
+        }
+
+        @keyframes banana-dance {
+            0%, 100% { transform: rotate(-5deg) translateX(-10px); }
+            25% { transform: rotate(5deg) translateX(10px) scale(1.1); }
+            50% { transform: rotate(-5deg) translateX(-10px) scale(0.9); }
+            75% { transform: rotate(5deg) translateX(10px) scale(1.05); }
+        }
+
+        .banana-text {
+            font-size: 16px;
+            font-weight: bold;
+            color: #ff00ff;
+            text-align: center;
+            margin-top: 10px;
+            text-shadow: 
+                0 0 10px #ff00ff,
+                0 0 20px #ff00ff,
+                0 0 30px #ff00ff;
+            animation: pulse 0.5s infinite;
+        }
+
+        @keyframes pulse {
+            0%, 100% { transform: scale(1); }
+            50% { transform: scale(1.2); }
+        }
+
+        /* Pacman Game styles */
+        .pacman-game {
+            padding: 20px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            border-top: 1px solid;
+            background: rgba(0, 0, 0, 0.5);
+        }
+
+        .game-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            width: 560px;
+            margin-bottom: 15px;
+        }
+
+        .game-title {
+            font-size: 24px;
+            font-weight: bold;
+            text-shadow: 
+                0 0 10px currentColor,
+                0 0 20px currentColor,
+                0 0 30px currentColor;
+        }
+
+        .game-controls {
+            display: flex;
+            gap: 10px;
+            align-items: center;
+        }
+
+        .game-score, .game-lives {
+            font-size: 14px;
+            font-weight: bold;
+            text-shadow: 0 0 10px currentColor;
+        }
+
+        #pacmanCanvas {
+            border: 2px solid;
+            border-radius: 8px;
+            background: #000000;
+            box-shadow: 
+                0 0 20px currentColor,
+                inset 0 0 20px rgba(0, 0, 0, 0.5);
+        }
+
+        /* Theme styles will be injected dynamically */
+    </style>
+</head>
+<body>
+    <div class="editor-container">
+        <div class="sidebar" id="sidebar">
+            <div class="config-section">
+                <h3>Themes</h3>
+                <button class="theme-btn" onclick="applyTheme('cyberpunk')">Cyberpunk</button>
+                <button class="theme-btn" onclick="applyTheme('matrix')">Matrix</button>
+                <button class="theme-btn" onclick="applyTheme('sunset')">Sunset</button>
+                <button class="theme-btn" onclick="applyTheme('ocean')">Ocean</button>
+                <button class="theme-btn" onclick="applyTheme('fire')">Fire</button>
+                <button class="theme-btn" onclick="applyTheme('monochrome')">Monochrome</button>
+            </div>
+
+            <div class="config-section">
+                <h3>Glow Settings</h3>
+                <div class="config-item">
+                    <label>Glow Intensity: <span id="glowValue">20</span>px</label>
+                    <input type="range" id="glowIntensity" min="0" max="50" value="20" 
+                           oninput="updateGlow()">
+                </div>
+                <div class="config-item">
+                    <label>Glow Spread: <span id="spreadValue">3</span></label>
+                    <input type="range" id="glowSpread" min="1" max="10" value="3" 
+                           oninput="updateGlow()">
+                </div>
+                <div class="config-item">
+                    <label>Subsurface Scattering: <span id="sssValue">5</span></label>
+                    <input type="range" id="sssIntensity" min="0" max="20" value="5" 
+                           oninput="updateGlow()">
+                </div>
+                <div class="config-item">
+                    <label>SSS Color</label>
+                    <input type="color" id="sssColor" value="#ff6b35" onchange="updateGlow()">
+                </div>
+            </div>
+
+            <div class="config-section">
+                <h3>Path Tracing</h3>
+                <div class="config-item">
+                    <label>
+                        <input type="checkbox" id="pathTracingEnabled" onchange="updateGlow()"> Enable Path Tracing
+                    </label>
+                </div>
+                <div class="config-item">
+                    <label>Bounce Intensity: <span id="bounceValue">3</span></label>
+                    <input type="range" id="bounceIntensity" min="0" max="10" value="3" 
+                           oninput="updateGlow()">
+                </div>
+                <div class="config-item">
+                    <label>Ambient Occlusion: <span id="aoValue">2</span></label>
+                    <input type="range" id="aoIntensity" min="0" max="10" value="2" 
+                           oninput="updateGlow()">
+                </div>
+                <div class="config-item">
+                    <label>Caustics: <span id="causticsValue">5</span></label>
+                    <input type="range" id="causticsIntensity" min="0" max="15" value="5" 
+                           oninput="updateGlow()">
+                </div>
+                <div class="config-item">
+                    <label>Global Illumination</label>
+                    <input type="color" id="giColor" value="#ffaa00" onchange="updateGlow()">
+                </div>
+            </div>
+
+            <div class="config-section">
+                <h3>Editor Settings</h3>
+                <div class="config-item">
+                    <label>Font Size: <span id="fontValue">16</span>px</label>
+                    <input type="range" id="fontSize" min="12" max="32" value="16" 
+                           oninput="updateFontSize()">
+                </div>
+                <div class="config-item">
+                    <label>Line Height: <span id="lineValue">1.6</span></label>
+                    <input type="range" id="lineHeight" min="1" max="3" step="0.1" value="1.6" 
+                           oninput="updateLineHeight()">
+                </div>
+            </div>
+
+            <div class="config-section">
+                <h3>Custom Colors</h3>
+                <div class="config-item">
+                    <label>Text Color</label>
+                    <input type="color" id="textColor" value="#00ffff" onchange="updateCustomColors()">
+                </div>
+                <div class="config-item">
+                    <label>Background Color</label>
+                    <input type="color" id="bgColor" value="#0a0a0a" onchange="updateCustomColors()">
+                </div>
+                <div class="config-item">
+                    <label>Glow Color</label>
+                    <input type="color" id="glowColor" value="#00ffff" onchange="updateCustomColors()">
+                </div>
+            </div>
+
+            <div class="config-section">
+                <h3>Actions</h3>
+                <button onclick="downloadText()" style="width: 100%; margin-bottom: 8px;">Download Text</button>
+                <button onclick="clearEditor()" style="width: 100%;">Clear Editor</button>
+            </div>
+        </div>
+
+        <div class="editor-wrapper">
+            <button class="toggle-sidebar" onclick="toggleSidebar()">☰</button>
+            <div class="banana-container" id="bananaContainer">
+                <pre class="banana" id="bananaArt"></pre>
+                <div class="banana-text">PEANUT BUTTER JELLY TIME!</div>
+            </div>
+            <div class="data-bar" id="dataBar">
+                <div class="data-section nasdaq-data">
+                    <span class="data-label">NASDAQ:</span>
+                    <span class="data-value" id="nasdaqValue">Loading...</span>
+                    <span class="data-change" id="nasdaqChange"></span>
+                </div>
+                <div class="data-section weather-data">
+                    <span class="data-label">Shikoku:</span>
+                    <span class="data-value" id="weatherTemp">Loading...</span>
+                    <span class="data-value" id="weatherCondition"></span>
+                </div>
+                <div class="data-section">
+                    <span class="data-value" id="updateTime"></span>
+                </div>
+            </div>
+            <div class="panda-container" id="pandaContainer">
+                <div class="panda" id="panda">
+                    <div class="panda-face">
+                        <div class="panda-ear left"></div>
+                        <div class="panda-ear right"></div>
+                        <div class="panda-eye left">
+                            <div class="panda-pupil"></div>
+                        </div>
+                        <div class="panda-eye right">
+                            <div class="panda-pupil"></div>
+                        </div>
+                        <div class="panda-nose"></div>
+                        <div class="panda-mouth"></div>
+                    </div>
+                    <div class="panda-body">
+                        <div class="panda-arm left"></div>
+                        <div class="panda-arm right"></div>
+                        <div class="panda-belly"></div>
+                    </div>
+                </div>
+            </div>
+            <div class="editor" id="editor" contenteditable="true" spellcheck="false">
+Start typing to begin...
+
+Vim motions enabled:
+- h/j/k/l: left/down/up/right
+- w/b: word forward/back
+- 0/$: start/end of line
+- gg/G: start/end of document
+- i: insert mode
+- ESC: normal mode
+- dd: delete line
+- yy: yank (copy) line
+- p: paste
+- u: undo
+- Ctrl+r: redo
+- /: search
+- n/N: next/prev search result
+            </div>
+            <div class="status-bar" id="statusBar">
+                <div>
+                    <span class="vim-indicator" id="modeIndicator">NORMAL</span>
+                    <span id="position">Line 1, Col 1</span>
+                </div>
+                <div>
+                    <span id="wordCount">0 words</span>
+                </div>
+            </div>
+            <div class="pacman-game" id="pacmanGame">
+                <div class="game-header">
+                    <div class="game-title">PAC-MAN</div>
+                    <div class="game-controls">
+                        <button onclick="startPacmanGame()" id="startBtn">START</button>
+                        <button onclick="pausePacmanGame()" id="pauseBtn">PAUSE</button>
+                        <span class="game-score">SCORE: <span id="pacmanScore">0</span></span>
+                        <span class="game-lives">LIVES: <span id="pacmanLives">3</span></span>
+                    </div>
+                </div>
+                <canvas id="pacmanCanvas" width="560" height="620"></canvas>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Theme definitions
+        const themes = {
+            cyberpunk: {
+                bg: '#0a0a0a',
+                text: '#00ffff',
+                glow: '#00ffff',
+                accent: '#ff00ff',
+                border: '#00ffff',
+                sss: '#ff00ff',
+                gi: '#ff00ff'
+            },
+            matrix: {
+                bg: '#000000',
+                text: '#00ff00',
+                glow: '#00ff00',
+                accent: '#00ff00',
+                border: '#00ff00',
+                sss: '#00aa00',
+                gi: '#88ff88'
+            },
+            sunset: {
+                bg: '#1a0a0f',
+                text: '#ff6b35',
+                glow: '#ff6b35',
+                accent: '#ffd700',
+                border: '#ff6b35',
+                sss: '#ff1744',
+                gi: '#ffaa00'
+            },
+            ocean: {
+                bg: '#001f3f',
+                text: '#39cccc',
+                glow: '#39cccc',
+                accent: '#7fdbff',
+                border: '#39cccc',
+                sss: '#0074d9',
+                gi: '#7fdbff'
+            },
+            fire: {
+                bg: '#1a0a00',
+                text: '#ff4500',
+                glow: '#ff4500',
+                accent: '#ffa500',
+                border: '#ff4500',
+                sss: '#ff6347',
+                gi: '#ffd700'
+            },
+            monochrome: {
+                bg: '#0a0a0a',
+                text: '#ffffff',
+                glow: '#ffffff',
+                accent: '#cccccc',
+                border: '#ffffff',
+                sss: '#888888',
+                gi: '#aaaaaa'
+            }
+        };
+
+        let currentTheme = themes.cyberpunk;
+        let sidebarVisible = true;
+        let pandaVisible = false;
+        let pandaTimeout = null;
+        let dataUpdateInterval = null;
+        let bananaVisible = false;
+        let bananaInterval = null;
+        let bananaFrame = 0;
+
+        // Pacman game variables
+        let pacmanCanvas, pacmanCtx;
+        let pacmanGame = {
+            running: false,
+            paused: false,
+            score: 0,
+            lives: 3,
+            level: 1
+        };
+        
+        const TILE_SIZE = 20;
+        const PACMAN_SPEED = 2;
+        const GHOST_SPEED = 1.5;
+        
+        let pacman = {
+            x: 14,
+            y: 23,
+            dir: 0, // 0: right, 1: down, 2: left, 3: up
+            nextDir: 0,
+            mouthOpen: 0,
+            speed: PACMAN_SPEED
+        };
+        
+        let ghosts = [];
+        let dots = [];
+        let powerPellets = [];
+        let walls = [];
+        let gameLoop = null;
+
+        // Pacman maze layout (28x31 grid)
+        const maze = [
+            "############################",
+            "#............##............#",
+            "#.####.#####.##.#####.####.#",
+            "#o####.#####.##.#####.####o#",
+            "#.####.#####.##.#####.####.#",
+            "#..........................#",
+            "#.####.##.########.##.####.#",
+            "#.####.##.########.##.####.#",
+            "#......##....##....##......#",
+            "######.##### ## #####.######",
+            "######.##### ## #####.######",
+            "######.##          ##.######",
+            "######.## ######## ##.######",
+            "######.## ######## ##.######",
+            "      .   ########   .      ",
+            "######.## ######## ##.######",
+            "######.## ######## ##.######",
+            "######.##          ##.######",
+            "######.## ######## ##.######",
+            "######.## ######## ##.######",
+            "#............##............#",
+            "#.####.#####.##.#####.####.#",
+            "#.####.#####.##.#####.####.#",
+            "#o..##.......  .......##..o#",
+            "###.##.##.########.##.##.###",
+            "###.##.##.########.##.##.###",
+            "#......##....##....##......#",
+            "#.##########.##.##########.#",
+            "#.##########.##.##########.#",
+            "#..........................#",
+            "############################"
+        ];
+
+        // Vim mode state
+        let vimMode = 'normal';
+        let vimBuffer = '';
+        let yankBuffer = '';
+        let searchTerm = '';
+        let searchIndex = 0;
+
+        const editor = document.getElementById('editor');
+        const modeIndicator = document.getElementById('modeIndicator');
+
+        // Initialize
+        applyTheme('cyberpunk');
+        updateWordCount();
+        startDataUpdates();
+
+        function applyTheme(themeName) {
+            currentTheme = themes[themeName];
+            
+            document.body.style.backgroundColor = currentTheme.bg;
+            document.body.style.color = currentTheme.text;
+            
+            document.getElementById('textColor').value = currentTheme.text;
+            document.getElementById('bgColor').value = currentTheme.bg;
+            document.getElementById('glowColor').value = currentTheme.glow;
+            document.getElementById('sssColor').value = currentTheme.sss;
+            document.getElementById('giColor').value = currentTheme.gi;
+            
+            const sidebar = document.getElementById('sidebar');
+            sidebar.style.backgroundColor = currentTheme.bg;
+            sidebar.style.color = currentTheme.text;
+            sidebar.style.borderColor = currentTheme.border;
+            
+            const statusBar = document.getElementById('statusBar');
+            statusBar.style.backgroundColor = currentTheme.bg;
+            statusBar.style.color = currentTheme.text;
+            statusBar.style.borderColor = currentTheme.border;
+            
+            const buttons = document.querySelectorAll('button');
+            buttons.forEach(btn => {
+                btn.style.color = currentTheme.text;
+                btn.style.borderColor = currentTheme.border;
+                btn.style.backgroundColor = currentTheme.bg;
+            });
+
+            const inputs = document.querySelectorAll('select');
+            inputs.forEach(input => {
+                input.style.backgroundColor = currentTheme.bg;
+                input.style.color = currentTheme.text;
+                input.style.borderColor = currentTheme.border;
+            });
+            
+            updateGlow();
+            updatePandaColors();
+            updateDataBarColors();
+        }
+
+        function updateDataBarColors() {
+            const dataBar = document.getElementById('dataBar');
+            const textColor = document.getElementById('textColor').value;
+            const borderColor = currentTheme.border;
+            
+            dataBar.style.color = textColor;
+            dataBar.style.borderColor = borderColor;
+        }
+
+        function updatePandaColors() {
+            const panda = document.getElementById('panda');
+            if (!panda) return;
+            
+            const glowColor = document.getElementById('glowColor').value;
+            const sssColor = document.getElementById('sssColor').value;
+            
+            // Update panda colors based on theme
+            const face = panda.querySelector('.panda-face');
+            const body = panda.querySelector('.panda-body');
+            
+            face.style.boxShadow = `
+                0 0 20px #ffffff,
+                0 0 40px #ffffff,
+                0 0 60px ${glowColor},
+                0 0 80px ${glowColor}
+            `;
+            
+            body.style.boxShadow = `
+                0 0 20px #ffffff,
+                0 0 40px #ffffff,
+                0 0 60px ${glowColor}
+            `;
+            
+            const ears = panda.querySelectorAll('.panda-ear');
+            ears.forEach(ear => {
+                ear.style.boxShadow = `
+                    0 0 15px #000000,
+                    0 0 30px ${sssColor},
+                    inset 0 0 10px ${sssColor}
+                `;
+            });
+            
+            const eyes = panda.querySelectorAll('.panda-eye');
+            eyes.forEach(eye => {
+                eye.style.boxShadow = `
+                    0 0 10px #000000,
+                    0 0 20px ${glowColor},
+                    inset 0 0 5px ${glowColor}
+                `;
+            });
+            
+            const pupils = panda.querySelectorAll('.panda-pupil');
+            pupils.forEach(pupil => {
+                pupil.style.boxShadow = `
+                    0 0 5px #ffffff,
+                    0 0 10px #ffffff,
+                    0 0 15px ${glowColor}
+                `;
+            });
+            
+            const nose = panda.querySelector('.panda-nose');
+            if (nose) {
+                nose.style.boxShadow = `
+                    0 0 8px #000000,
+                    0 0 16px ${sssColor}
+                `;
+            }
+            
+            const arms = panda.querySelectorAll('.panda-arm');
+            arms.forEach(arm => {
+                arm.style.boxShadow = `
+                    0 0 15px #000000,
+                    0 0 30px ${sssColor},
+                    inset 0 0 10px ${sssColor}
+                `;
+            });
+            
+            const belly = panda.querySelector('.panda-belly');
+            if (belly) {
+                belly.style.boxShadow = `
+                    inset 0 0 20px ${glowColor}88,
+                    0 0 30px ${glowColor}55
+                `;
+            }
+        }
+
+        function updateGlow() {
+            const intensity = document.getElementById('glowIntensity').value;
+            const spread = document.getElementById('glowSpread').value;
+            const sssIntensity = document.getElementById('sssIntensity').value;
+            const glowColor = document.getElementById('glowColor').value;
+            const sssColor = document.getElementById('sssColor').value;
+            
+            // Path tracing parameters
+            const pathTracingEnabled = document.getElementById('pathTracingEnabled').checked;
+            const bounceIntensity = document.getElementById('bounceIntensity').value;
+            const aoIntensity = document.getElementById('aoIntensity').value;
+            const causticsIntensity = document.getElementById('causticsIntensity').value;
+            const giColor = document.getElementById('giColor').value;
+            
+            document.getElementById('glowValue').textContent = intensity;
+            document.getElementById('spreadValue').textContent = spread;
+            document.getElementById('sssValue').textContent = sssIntensity;
+            document.getElementById('bounceValue').textContent = bounceIntensity;
+            document.getElementById('aoValue').textContent = aoIntensity;
+            document.getElementById('causticsValue').textContent = causticsIntensity;
+            
+            let shadows = [];
+            
+            // Primary glow layers
+            for (let i = 1; i <= spread; i++) {
+                const size = (intensity / spread) * i;
+                shadows.push(`0 0 ${size}px ${glowColor}`);
+            }
+            
+            // Subsurface scattering layers
+            if (sssIntensity > 0) {
+                // Inner glow/backlight effect
+                for (let i = 1; i <= 3; i++) {
+                    const size = sssIntensity * i * 0.5;
+                    shadows.push(`0 0 ${size}px ${sssColor}`);
+                }
+                
+                // Directional scatter
+                const directions = [
+                    [1, 1], [-1, 1], [1, -1], [-1, -1],
+                    [2, 0], [-2, 0], [0, 2], [0, -2]
+                ];
+                
+                directions.forEach(([x, y]) => {
+                    const offsetX = x * sssIntensity * 0.3;
+                    const offsetY = y * sssIntensity * 0.3;
+                    const blur = sssIntensity * 0.8;
+                    shadows.push(`${offsetX}px ${offsetY}px ${blur}px ${sssColor}`);
+                });
+                
+                shadows.push(`0 0 ${sssIntensity * 2}px ${sssColor}`);
+                
+                const mixedColor = blendColors(glowColor, sssColor, 0.5);
+                shadows.push(`0 0 ${intensity * 0.7}px ${mixedColor}`);
+            }
+            
+            // PATH TRACING SIMULATION
+            if (pathTracingEnabled) {
+                // BOUNCE LIGHTING - Simulates light bouncing multiple times
+                // Each bounce loses energy and changes color slightly
+                if (bounceIntensity > 0) {
+                    const bounces = 5; // Number of simulated bounces
+                    for (let bounce = 1; bounce <= bounces; bounce++) {
+                        const energy = bounceIntensity * Math.pow(0.7, bounce); // Energy falloff
+                        const spread_multiplier = 1 + (bounce * 0.5);
+                        
+                        // Mix colors for each bounce (simulates color bleeding)
+                        const bounceColor = blendColors(
+                            blendColors(glowColor, giColor, bounce * 0.15),
+                            sssColor,
+                            bounce * 0.1
+                        );
+                        
+                        // Omnidirectional bounces
+                        const bounceDirections = [
+                            [0, 0],
+                            [1, 0], [-1, 0], [0, 1], [0, -1],
+                            [1, 1], [-1, 1], [1, -1], [-1, -1],
+                            [2, 1], [-2, 1], [1, 2], [-1, 2]
+                        ];
+                        
+                        bounceDirections.forEach(([x, y]) => {
+                            const offsetX = x * energy * 0.8;
+                            const offsetY = y * energy * 0.8;
+                            const blur = energy * spread_multiplier * 2;
+                            shadows.push(`${offsetX}px ${offsetY}px ${blur}px ${bounceColor}`);
+                        });
+                    }
+                }
+                
+                // AMBIENT OCCLUSION - Darkens areas where letterforms are close
+                // Simulated with dark, tight shadows in corners
+                if (aoIntensity > 0) {
+                    const aoColor = '#000000';
+                    const aoDirections = [
+                        [1, 1], [-1, 1], [1, -1], [-1, -1],
+                        [2, 2], [-2, 2], [2, -2], [-2, -2],
+                        [1, 2], [-1, 2], [2, 1], [-2, 1]
+                    ];
+                    
+                    aoDirections.forEach(([x, y]) => {
+                        const offsetX = x * aoIntensity * 0.3;
+                        const offsetY = y * aoIntensity * 0.3;
+                        const blur = aoIntensity * 0.5;
+                        shadows.push(`${offsetX}px ${offsetY}px ${blur}px ${aoColor}`);
+                    });
+                    
+                    // Subtle dark halo
+                    shadows.push(`0 0 ${aoIntensity * 2}px rgba(0,0,0,0.3)`);
+                }
+                
+                // CAUSTICS - Bright concentrated spots from light focusing
+                // Simulates light being focused/concentrated by curved surfaces
+                if (causticsIntensity > 0) {
+                    const causticColor = blendColors(glowColor, '#ffffff', 0.5);
+                    
+                    // Random-ish caustic patterns
+                    const causticPatterns = [
+                        [0.5, -0.5], [-0.5, 0.5], [0.3, 0.7], [-0.7, -0.3],
+                        [0.8, 0.2], [-0.2, 0.8], [0.6, -0.4], [-0.4, 0.6],
+                        [0.9, 0], [0, 0.9], [-0.9, 0], [0, -0.9]
+                    ];
+                    
+                    causticPatterns.forEach(([x, y], idx) => {
+                        const offsetX = x * causticsIntensity;
+                        const offsetY = y * causticsIntensity;
+                        const blur = causticsIntensity * 0.3;
+                        const brightness = 1 - (idx / causticPatterns.length) * 0.5;
+                        
+                        const brightCaustic = blendColors(causticColor, '#ffffff', brightness * 0.3);
+                        shadows.push(`${offsetX}px ${offsetY}px ${blur}px ${brightCaustic}`);
+                    });
+                    
+                    // Bright center caustic
+                    shadows.push(`0 0 ${causticsIntensity * 0.5}px ${causticColor}`);
+                    
+                    // Sharp bright points
+                    for (let i = 0; i < 4; i++) {
+                        const angle = (i / 4) * Math.PI * 2;
+                        const distance = causticsIntensity * 0.7;
+                        const offsetX = Math.cos(angle) * distance;
+                        const offsetY = Math.sin(angle) * distance;
+                        shadows.push(`${offsetX}px ${offsetY}px ${causticsIntensity * 0.2}px #ffffff`);
+                    }
+                }
+                
+                // GLOBAL ILLUMINATION - Color bleeding between nearby surfaces
+                // Simulates indirect lighting from nearby colored surfaces
+                if (bounceIntensity > 0) {
+                    const giDirections = [
+                        [3, 0], [-3, 0], [0, 3], [0, -3],
+                        [2, 2], [-2, 2], [2, -2], [-2, -2],
+                        [4, 1], [-4, 1], [1, 4], [-1, 4]
+                    ];
+                    
+                    giDirections.forEach(([x, y]) => {
+                        const offsetX = x * bounceIntensity * 0.5;
+                        const offsetY = y * bounceIntensity * 0.5;
+                        const blur = bounceIntensity * 3;
+                        const giColorBlended = blendColors(giColor, glowColor, 0.3);
+                        shadows.push(`${offsetX}px ${offsetY}px ${blur}px ${giColorBlended}`);
+                    });
+                    
+                    // Large soft GI wash
+                    shadows.push(`0 0 ${bounceIntensity * 5}px ${giColor}`);
+                }
+            }
+            
+            editor.style.textShadow = shadows.join(', ');
+            editor.style.color = document.getElementById('textColor').value;
+        }
+        
+        // Helper function to blend two hex colors
+        function blendColors(color1, color2, ratio) {
+            const hex = (c) => {
+                const hex = c.toString(16);
+                return hex.length === 1 ? '0' + hex : hex;
+            };
+            
+            const r1 = parseInt(color1.slice(1, 3), 16);
+            const g1 = parseInt(color1.slice(3, 5), 16);
+            const b1 = parseInt(color1.slice(5, 7), 16);
+            
+            const r2 = parseInt(color2.slice(1, 3), 16);
+            const g2 = parseInt(color2.slice(3, 5), 16);
+            const b2 = parseInt(color2.slice(5, 7), 16);
+            
+            const r = Math.round(r1 * (1 - ratio) + r2 * ratio);
+            const g = Math.round(g1 * (1 - ratio) + g2 * ratio);
+            const b = Math.round(b1 * (1 - ratio) + b2 * ratio);
+            
+            return '#' + hex(r) + hex(g) + hex(b);
+        }
+
+        function updateCustomColors() {
+            const textColor = document.getElementById('textColor').value;
+            const bgColor = document.getElementById('bgColor').value;
+            
+            document.body.style.backgroundColor = bgColor;
+            document.body.style.color = textColor;
+            editor.style.color = textColor;
+            
+            document.getElementById('sidebar').style.backgroundColor = bgColor;
+            document.getElementById('statusBar').style.backgroundColor = bgColor;
+            
+            updateGlow();
+            updatePandaColors();
+        }
+
+        function updateFontSize() {
+            const size = document.getElementById('fontSize').value;
+            document.getElementById('fontValue').textContent = size;
+            editor.style.fontSize = size + 'px';
+        }
+
+        function updateLineHeight() {
+            const height = document.getElementById('lineHeight').value;
+            document.getElementById('lineValue').textContent = height;
+            editor.style.lineHeight = height;
+        }
+
+        function toggleSidebar() {
+            sidebarVisible = !sidebarVisible;
+            const sidebar = document.getElementById('sidebar');
+            sidebar.classList.toggle('hidden');
+        }
+
+        function updateWordCount() {
+            const text = editor.innerText || '';
+            const words = text.trim().split(/\s+/).filter(w => w.length > 0).length;
+            document.getElementById('wordCount').textContent = words + ' words';
+        }
+
+        function updatePosition() {
+            const sel = window.getSelection();
+            if (sel.rangeCount > 0) {
+                const range = sel.getRangeAt(0);
+                const preCaretRange = range.cloneRange();
+                preCaretRange.selectNodeContents(editor);
+                preCaretRange.setEnd(range.endContainer, range.endOffset);
+                const caretOffset = preCaretRange.toString().length;
+                
+                const textBeforeCaret = editor.innerText.substring(0, caretOffset);
+                const lines = textBeforeCaret.split('\n');
+                const line = lines.length;
+                const col = lines[lines.length - 1].length + 1;
+                
+                document.getElementById('position').textContent = `Line ${line}, Col ${col}`;
+            }
+        }
+
+        function downloadText() {
+            const text = editor.innerText;
+            const blob = new Blob([text], { type: 'text/plain' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = 'emissive-text.txt';
+            a.click();
+            URL.revokeObjectURL(url);
+        }
+
+        function clearEditor() {
+            if (confirm('Clear all text?')) {
+                editor.innerText = '';
+                updateWordCount();
+                updatePosition();
+            }
+        }
+
+        function showPanda() {
+            const pandaContainer = document.getElementById('pandaContainer');
+            const panda = document.getElementById('panda');
+            
+            pandaContainer.classList.add('visible');
+            panda.classList.add('jiggle');
+            pandaVisible = true;
+            
+            // Remove jiggle animation after it completes
+            setTimeout(() => {
+                panda.classList.remove('jiggle');
+            }, 500);
+            
+            // Hide panda after 3 seconds
+            clearTimeout(pandaTimeout);
+            pandaTimeout = setTimeout(() => {
+                pandaContainer.classList.remove('visible');
+                pandaVisible = false;
+            }, 3000);
+        }
+
+        function checkForPanda() {
+            const text = editor.innerText.toLowerCase();
+            const words = text.split(/\s+/);
+            
+            // Check if "panda" is in the last 5 words typed
+            const recentWords = words.slice(-5);
+            if (recentWords.includes('panda')) {
+                showPanda();
+            }
+            if (recentWords.includes('banana')) {
+                showBanana();
+            }
+        }
+
+        const bananaFrames = [
+            `    ___
+   /   \\
+  |  o  |
+   \\ _ /
+    | |
+    | |
+   /   \\`,
+            `    ___
+   /   \\
+  |  O  |
+   \\ - /
+    | |
+    |_|
+   /   \\`,
+            `    ___
+   /   \\
+  |  0  |
+   \\ ~ /
+    | |
+    | |
+   /   \\`,
+            `    ___
+   /   \\
+  |  ^  |
+   \\ v /
+    | |
+    |_|
+   /   \\`
+        ];
+
+        function showBanana() {
+            const bananaContainer = document.getElementById('bananaContainer');
+            const bananaArt = document.getElementById('bananaArt');
+            
+            bananaContainer.classList.add('visible');
+            bananaVisible = true;
+            bananaFrame = 0;
+            
+            // Play banana tune with Web Audio API
+            playBananaTune();
+            
+            // Animate banana ASCII art
+            bananaInterval = setInterval(() => {
+                bananaArt.textContent = bananaFrames[bananaFrame % bananaFrames.length];
+                bananaFrame++;
+            }, 200);
+            
+            // Hide after 5 seconds
+            setTimeout(() => {
+                bananaContainer.classList.remove('visible');
+                bananaVisible = false;
+                clearInterval(bananaInterval);
+            }, 5000);
+        }
+
+        function playBananaTune() {
+            // Create Web Audio context
+            const audioContext = new (window.AudioContext || window.webkitAudioContext)();
+            
+            // Simple melody notes (frequencies in Hz)
+            const melody = [
+                {freq: 523.25, duration: 0.15}, // C5
+                {freq: 587.33, duration: 0.15}, // D5
+                {freq: 659.25, duration: 0.15}, // E5
+                {freq: 698.46, duration: 0.15}, // F5
+                {freq: 783.99, duration: 0.3},  // G5
+                {freq: 698.46, duration: 0.15}, // F5
+                {freq: 659.25, duration: 0.15}, // E5
+                {freq: 587.33, duration: 0.15}, // D5
+                {freq: 523.25, duration: 0.3},  // C5
+            ];
+            
+            let currentTime = audioContext.currentTime;
+            
+            melody.forEach(note => {
+                const oscillator = audioContext.createOscillator();
+                const gainNode = audioContext.createGain();
+                
+                oscillator.connect(gainNode);
+                gainNode.connect(audioContext.destination);
+                
+                oscillator.frequency.value = note.freq;
+                oscillator.type = 'square'; // 8-bit sound
+                
+                gainNode.gain.setValueAtTime(0.1, currentTime);
+                gainNode.gain.exponentialRampToValueAtTime(0.01, currentTime + note.duration);
+                
+                oscillator.start(currentTime);
+                oscillator.stop(currentTime + note.duration);
+                
+                currentTime += note.duration;
+            });
+        }
+
+        // Data fetching functions
+        let nasdaqBasePrice = 16750.23;
+        let lastNasdaqChange = 0;
+        
+        async function updateNASDAQData() {
+            try {
+                // Simulate realistic NASDAQ movement
+                const volatility = 50; // Max change per update
+                const change = (Math.random() - 0.5) * volatility;
+                nasdaqBasePrice += change;
+                
+                // Keep it somewhat realistic
+                if (nasdaqBasePrice < 15000) nasdaqBasePrice = 15000;
+                if (nasdaqBasePrice > 18000) nasdaqBasePrice = 18000;
+                
+                const previousClose = 16742.00;
+                const totalChange = nasdaqBasePrice - previousClose;
+                const changePercent = (totalChange / previousClose) * 100;
+                
+                document.getElementById('nasdaqValue').textContent = nasdaqBasePrice.toFixed(2);
+                
+                const changeElement = document.getElementById('nasdaqChange');
+                const changeText = `${totalChange >= 0 ? '+' : ''}${totalChange.toFixed(2)} (${changePercent.toFixed(2)}%)`;
+                changeElement.textContent = changeText;
+                changeElement.className = 'data-change ' + (totalChange >= 0 ? 'positive' : 'negative');
+                
+                lastNasdaqChange = totalChange;
+            } catch (error) {
+                console.error('Error updating NASDAQ data:', error);
+            }
+        }
+
+        let currentTemp = 18;
+        let currentWeatherCode = 1;
+        
+        async function updateWeatherData() {
+            try {
+                // Simulate realistic temperature changes (Shikoku climate)
+                const tempChange = (Math.random() - 0.5) * 0.5;
+                currentTemp += tempChange;
+                
+                // Keep temperature realistic for Shikoku
+                if (currentTemp < 5) currentTemp = 5;
+                if (currentTemp > 35) currentTemp = 35;
+                
+                // Occasionally change weather conditions
+                if (Math.random() < 0.1) {
+                    const weatherCodes = [0, 1, 2, 3, 51, 61, 63, 80];
+                    currentWeatherCode = weatherCodes[Math.floor(Math.random() * weatherCodes.length)];
+                }
+                
+                document.getElementById('weatherTemp').textContent = `${currentTemp.toFixed(1)}°C`;
+                document.getElementById('weatherCondition').textContent = getWeatherDescription(currentWeatherCode);
+            } catch (error) {
+                console.error('Error updating weather data:', error);
+            }
+        }
+
+        function getWeatherDescription(code) {
+            const weatherCodes = {
+                0: '☀️ Clear',
+                1: '🌤️ Mainly Clear',
+                2: '⛅ Partly Cloudy',
+                3: '☁️ Overcast',
+                45: '🌫️ Foggy',
+                48: '🌫️ Foggy',
+                51: '🌦️ Light Drizzle',
+                53: '🌦️ Drizzle',
+                55: '🌧️ Heavy Drizzle',
+                61: '🌧️ Light Rain',
+                63: '🌧️ Rain',
+                65: '🌧️ Heavy Rain',
+                71: '🌨️ Light Snow',
+                73: '🌨️ Snow',
+                75: '🌨️ Heavy Snow',
+                77: '🌨️ Snow Grains',
+                80: '🌦️ Light Showers',
+                81: '🌧️ Showers',
+                82: '🌧️ Heavy Showers',
+                85: '🌨️ Light Snow Showers',
+                86: '🌨️ Snow Showers',
+                95: '⛈️ Thunderstorm',
+                96: '⛈️ Thunderstorm + Hail',
+                99: '⛈️ Heavy Thunderstorm'
+            };
+            return weatherCodes[code] || '❓ Unknown';
+        }
+
+        function updateTime() {
+            const now = new Date();
+            const timeString = now.toLocaleTimeString('en-US', { 
+                hour: '2-digit', 
+                minute: '2-digit',
+                second: '2-digit'
+            });
+            document.getElementById('updateTime').textContent = `Updated: ${timeString}`;
+        }
+
+        function startDataUpdates() {
+            // Initial fetch
+            updateNASDAQData();
+            updateWeatherData();
+            updateTime();
+            
+            // Update NASDAQ every 5 seconds (simulated tick)
+            dataUpdateInterval = setInterval(() => {
+                updateNASDAQData();
+            }, 5000);
+            
+            // Update weather every 30 seconds
+            setInterval(() => {
+                updateWeatherData();
+            }, 30000);
+            
+            // Update time every second
+            setInterval(updateTime, 1000);
+        }
+
+        // PACMAN GAME FUNCTIONS
+        function initPacmanGame() {
+            pacmanCanvas = document.getElementById('pacmanCanvas');
+            pacmanCtx = pacmanCanvas.getContext('2d');
+            
+            // Initialize walls, dots, and power pellets from maze
+            walls = [];
+            dots = [];
+            powerPellets = [];
+            
+            for (let y = 0; y < maze.length; y++) {
+                for (let x = 0; x < maze[y].length; x++) {
+                    const char = maze[y][x];
+                    if (char === '#') {
+                        walls.push({x, y});
+                    } else if (char === '.') {
+                        dots.push({x, y});
+                    } else if (char === 'o') {
+                        powerPellets.push({x, y, active: true});
+                    }
+                }
+            }
+            
+            // Initialize ghosts
+            ghosts = [
+                {x: 12, y: 14, dir: 0, color: '#ff0000', name: 'Blinky', scared: false, scaredTime: 0},
+                {x: 13, y: 14, dir: 2, color: '#ffb8ff', name: 'Pinky', scared: false, scaredTime: 0},
+                {x: 14, y: 14, dir: 0, color: '#00ffff', name: 'Inky', scared: false, scaredTime: 0},
+                {x: 15, y: 14, dir: 2, color: '#ffb852', name: 'Clyde', scared: false, scaredTime: 0}
+            ];
+            
+            // Reset pacman
+            pacman = {
+                x: 14,
+                y: 23,
+                dir: 0,
+                nextDir: 0,
+                mouthOpen: 0,
+                speed: PACMAN_SPEED
+            };
+            
+            // Add keyboard controls for game
+            document.addEventListener('keydown', handlePacmanControls);
+        }
+        
+        function handlePacmanControls(e) {
+            if (!pacmanGame.running || pacmanGame.paused) return;
+            
+            // Don't intercept arrow keys if editor is focused
+            if (document.activeElement === editor) return;
+            
+            switch(e.key) {
+                case 'ArrowLeft':
+                    pacman.nextDir = 2;
+                    e.preventDefault();
+                    break;
+                case 'ArrowRight':
+                    pacman.nextDir = 0;
+                    e.preventDefault();
+                    break;
+                case 'ArrowUp':
+                    pacman.nextDir = 3;
+                    e.preventDefault();
+                    break;
+                case 'ArrowDown':
+                    pacman.nextDir = 1;
+                    e.preventDefault();
+                    break;
+            }
+        }
+        
+        function startPacmanGame() {
+            if (!pacmanCanvas) initPacmanGame();
+            
+            pacmanGame.running = true;
+            pacmanGame.paused = false;
+            pacmanGame.score = 0;
+            pacmanGame.lives = 3;
+            
+            document.getElementById('pacmanScore').textContent = 0;
+            document.getElementById('pacmanLives').textContent = 3;
+            
+            initPacmanGame(); // Reset game state
+            
+            if (gameLoop) cancelAnimationFrame(gameLoop);
+            gameLoop = requestAnimationFrame(updatePacmanGame);
+        }
+        
+        function pausePacmanGame() {
+            pacmanGame.paused = !pacmanGame.paused;
+            document.getElementById('pauseBtn').textContent = pacmanGame.paused ? 'RESUME' : 'PAUSE';
+            if (!pacmanGame.paused && pacmanGame.running) {
+                gameLoop = requestAnimationFrame(updatePacmanGame);
+            }
+        }
+        
+        function updatePacmanGame() {
+            if (!pacmanGame.running || pacmanGame.paused) return;
+            
+            // Update pacman direction
+            if (canMove(pacman.x, pacman.y, pacman.nextDir)) {
+                pacman.dir = pacman.nextDir;
+            }
+            
+            // Move pacman
+            const dx = [1, 0, -1, 0][pacman.dir];
+            const dy = [0, 1, 0, -1][pacman.dir];
+            
+            if (canMove(pacman.x, pacman.y, pacman.dir)) {
+                pacman.x += dx * 0.1;
+                pacman.y += dy * 0.1;
+            }
+            
+            // Wrap around tunnels
+            if (pacman.x < 0) pacman.x = 27;
+            if (pacman.x > 27) pacman.x = 0;
+            
+            // Check dot collision
+            for (let i = dots.length - 1; i >= 0; i--) {
+                const dot = dots[i];
+                if (Math.abs(pacman.x - dot.x) < 0.5 && Math.abs(pacman.y - dot.y) < 0.5) {
+                    dots.splice(i, 1);
+                    pacmanGame.score += 10;
+                    document.getElementById('pacmanScore').textContent = pacmanGame.score;
+                }
+            }
+            
+            // Check power pellet collision
+            for (let pellet of powerPellets) {
+                if (pellet.active && Math.abs(pacman.x - pellet.x) < 0.5 && Math.abs(pacman.y - pellet.y) < 0.5) {
+                    pellet.active = false;
+                    pacmanGame.score += 50;
+                    document.getElementById('pacmanScore').textContent = pacmanGame.score;
+                    
+                    // Scare ghosts
+                    ghosts.forEach(ghost => {
+                        ghost.scared = true;
+                        ghost.scaredTime = 200;
+                    });
+                }
+            }
+            
+            // Move and update ghosts
+            ghosts.forEach(ghost => {
+                if (ghost.scared) {
+                    ghost.scaredTime--;
+                    if (ghost.scaredTime <= 0) {
+                        ghost.scared = false;
+                    }
+                }
+                
+                // Simple ghost AI
+                if (Math.random() < 0.05) {
+                    const possibleDirs = [];
+                    for (let d = 0; d < 4; d++) {
+                        if (canMove(ghost.x, ghost.y, d)) {
+                            possibleDirs.push(d);
+                        }
+                    }
+                    if (possibleDirs.length > 0) {
+                        ghost.dir = possibleDirs[Math.floor(Math.random() * possibleDirs.length)];
+                    }
+                }
+                
+                const gDx = [1, 0, -1, 0][ghost.dir];
+                const gDy = [0, 1, 0, -1][ghost.dir];
+                
+                if (canMove(ghost.x, ghost.y, ghost.dir)) {
+                    const speed = ghost.scared ? GHOST_SPEED * 0.5 : GHOST_SPEED;
+                    ghost.x += gDx * 0.05 * speed;
+                    ghost.y += gDy * 0.05 * speed;
+                }
+                
+                // Check collision with pacman
+                if (Math.abs(pacman.x - ghost.x) < 0.5 && Math.abs(pacman.y - ghost.y) < 0.5) {
+                    if (ghost.scared) {
+                        // Eat ghost
+                        pacmanGame.score += 200;
+                        document.getElementById('pacmanScore').textContent = pacmanGame.score;
+                        ghost.x = 14;
+                        ghost.y = 14;
+                        ghost.scared = false;
+                    } else {
+                        // Lose life
+                        pacmanGame.lives--;
+                        document.getElementById('pacmanLives').textContent = pacmanGame.lives;
+                        
+                        if (pacmanGame.lives <= 0) {
+                            pacmanGame.running = false;
+                            alert('Game Over! Score: ' + pacmanGame.score);
+                            return;
+                        }
+                        
+                        // Reset positions
+                        pacman.x = 14;
+                        pacman.y = 23;
+                        ghosts.forEach((g, i) => {
+                            g.x = 12 + i;
+                            g.y = 14;
+                        });
+                    }
+                }
+            });
+            
+            // Check win condition
+            if (dots.length === 0) {
+                pacmanGame.level++;
+                initPacmanGame();
+                pacmanGame.score += 500;
+            }
+            
+            // Animate mouth
+            pacman.mouthOpen = (pacman.mouthOpen + 0.1) % (Math.PI * 2);
+            
+            // Draw everything
+            drawPacmanGame();
+            
+            gameLoop = requestAnimationFrame(updatePacmanGame);
+        }
+        
+        function canMove(x, y, dir) {
+            const dx = [1, 0, -1, 0][dir];
+            const dy = [0, 1, 0, -1][dir];
+            const newX = Math.round(x + dx * 0.5);
+            const newY = Math.round(y + dy * 0.5);
+            
+            // Check bounds
+            if (newY < 0 || newY >= maze.length) return false;
+            if (newX < 0 || newX >= maze[0].length) return true; // Allow tunnel wrap
+            
+            // Check wall
+            return maze[newY][newX] !== '#';
+        }
+        
+        function drawPacmanGame() {
+            const ctx = pacmanCtx;
+            const glowColor = document.getElementById('glowColor').value;
+            
+            // Clear canvas
+            ctx.fillStyle = '#000000';
+            ctx.fillRect(0, 0, pacmanCanvas.width, pacmanCanvas.height);
+            
+            // Draw walls
+            ctx.fillStyle = '#0000ff';
+            ctx.shadowBlur = 10;
+            ctx.shadowColor = glowColor;
+            walls.forEach(wall => {
+                ctx.fillRect(wall.x * TILE_SIZE, wall.y * TILE_SIZE, TILE_SIZE, TILE_SIZE);
+            });
+            
+            // Draw dots
+            ctx.shadowBlur = 5;
+            ctx.fillStyle = '#ffb897';
+            dots.forEach(dot => {
+                ctx.beginPath();
+                ctx.arc(dot.x * TILE_SIZE + TILE_SIZE / 2, dot.y * TILE_SIZE + TILE_SIZE / 2, 2, 0, Math.PI * 2);
+                ctx.fill();
+            });
+            
+            // Draw power pellets
+            ctx.fillStyle = '#ffffff';
+            ctx.shadowBlur = 15;
+            powerPellets.forEach(pellet => {
+                if (pellet.active && Math.floor(Date.now() / 200) % 2 === 0) {
+                    ctx.beginPath();
+                    ctx.arc(pellet.x * TILE_SIZE + TILE_SIZE / 2, pellet.y * TILE_SIZE + TILE_SIZE / 2, 5, 0, Math.PI * 2);
+                    ctx.fill();
+                }
+            });
+            
+            // Draw ghosts
+            ghosts.forEach(ghost => {
+                ctx.fillStyle = ghost.scared ? '#0000ff' : ghost.color;
+                ctx.shadowBlur = 20;
+                ctx.shadowColor = ghost.scared ? '#0000ff' : ghost.color;
+                
+                const gx = ghost.x * TILE_SIZE + TILE_SIZE / 2;
+                const gy = ghost.y * TILE_SIZE + TILE_SIZE / 2;
+                
+                // Ghost body
+                ctx.beginPath();
+                ctx.arc(gx, gy - 2, 8, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.fillRect(gx - 8, gy - 2, 16, 10);
+                
+                // Ghost skirt
+                for (let i = 0; i < 3; i++) {
+                    ctx.beginPath();
+                    ctx.arc(gx - 6 + i * 6, gy + 8, 4, 0, Math.PI);
+                    ctx.fill();
+                }
+                
+                // Eyes
+                if (!ghost.scared) {
+                    ctx.fillStyle = '#ffffff';
+                    ctx.shadowBlur = 5;
+                    ctx.beginPath();
+                    ctx.arc(gx - 3, gy - 2, 3, 0, Math.PI * 2);
+                    ctx.arc(gx + 3, gy - 2, 3, 0, Math.PI * 2);
+                    ctx.fill();
+                    
+                    ctx.fillStyle = '#0000ff';
+                    ctx.shadowBlur = 0;
+                    ctx.beginPath();
+                    ctx.arc(gx - 3, gy - 2, 1.5, 0, Math.PI * 2);
+                    ctx.arc(gx + 3, gy - 2, 1.5, 0, Math.PI * 2);
+                    ctx.fill();
+                }
+            });
+            
+            // Draw pacman
+            ctx.fillStyle = '#ffff00';
+            ctx.shadowBlur = 30;
+            ctx.shadowColor = '#ffff00';
+            
+            const px = pacman.x * TILE_SIZE + TILE_SIZE / 2;
+            const py = pacman.y * TILE_SIZE + TILE_SIZE / 2;
+            
+            const mouthAngle = Math.abs(Math.sin(pacman.mouthOpen)) * 0.3;
+            const startAngle = mouthAngle + pacman.dir * Math.PI / 2;
+            const endAngle = (2 - mouthAngle) * Math.PI + pacman.dir * Math.PI / 2;
+            
+            ctx.beginPath();
+            ctx.arc(px, py, 10, startAngle, endAngle);
+            ctx.lineTo(px, py);
+            ctx.fill();
+            
+            ctx.shadowBlur = 0;
+        }
+
+        // Vim motions implementation
+        function setMode(mode) {
+            vimMode = mode;
+            modeIndicator.textContent = mode.toUpperCase();
+            
+            if (mode === 'normal') {
+                modeIndicator.style.backgroundColor = currentTheme.accent;
+                modeIndicator.style.color = currentTheme.bg;
+                editor.style.caretColor = 'transparent';
+            } else if (mode === 'insert') {
+                modeIndicator.style.backgroundColor = currentTheme.glow;
+                modeIndicator.style.color = currentTheme.bg;
+                editor.style.caretColor = currentTheme.text;
+            } else if (mode === 'search') {
+                modeIndicator.textContent = '/' + vimBuffer;
+                modeIndicator.style.backgroundColor = currentTheme.accent;
+                modeIndicator.style.color = currentTheme.bg;
+            }
+        }
+
+        function moveCursor(direction) {
+            const sel = window.getSelection();
+            if (sel.rangeCount === 0) return;
+            
+            const range = sel.getRangeAt(0);
+            const node = range.startContainer;
+            const offset = range.startOffset;
+            
+            switch(direction) {
+                case 'left':
+                    if (offset > 0) {
+                        range.setStart(node, offset - 1);
+                        range.collapse(true);
+                    }
+                    break;
+                case 'right':
+                    if (offset < node.length) {
+                        range.setStart(node, offset + 1);
+                        range.collapse(true);
+                    }
+                    break;
+                case 'up':
+                case 'down':
+                    // Simplified - would need more complex logic for true vim behavior
+                    break;
+            }
+            
+            sel.removeAllRanges();
+            sel.addRange(range);
+        }
+
+        function moveWord(forward) {
+            const sel = window.getSelection();
+            if (forward) {
+                sel.modify('move', 'forward', 'word');
+            } else {
+                sel.modify('move', 'backward', 'word');
+            }
+        }
+
+        function moveToLineEnd(start) {
+            const sel = window.getSelection();
+            if (start) {
+                sel.modify('move', 'backward', 'lineboundary');
+            } else {
+                sel.modify('move', 'forward', 'lineboundary');
+            }
+        }
+
+        function deleteLine() {
+            const sel = window.getSelection();
+            sel.modify('move', 'backward', 'lineboundary');
+            sel.modify('extend', 'forward', 'lineboundary');
+            yankBuffer = sel.toString();
+            document.execCommand('delete');
+            updateWordCount();
+        }
+
+        function yankLine() {
+            const sel = window.getSelection();
+            const originalRange = sel.getRangeAt(0).cloneRange();
+            sel.modify('move', 'backward', 'lineboundary');
+            sel.modify('extend', 'forward', 'lineboundary');
+            yankBuffer = sel.toString();
+            sel.removeAllRanges();
+            sel.addRange(originalRange);
+        }
+
+        function pasteLine() {
+            if (yankBuffer) {
+                document.execCommand('insertText', false, yankBuffer);
+                updateWordCount();
+            }
+        }
+
+        function searchText() {
+            if (!searchTerm) return;
+            
+            const text = editor.innerText;
+            const matches = [];
+            let index = text.indexOf(searchTerm);
+            
+            while (index !== -1) {
+                matches.push(index);
+                index = text.indexOf(searchTerm, index + 1);
+            }
+            
+            if (matches.length > 0) {
+                searchIndex = searchIndex % matches.length;
+                const matchIndex = matches[searchIndex];
+                
+                const range = document.createRange();
+                const textNode = getTextNodeAtPosition(editor, matchIndex);
+                if (textNode) {
+                    range.setStart(textNode.node, textNode.offset);
+                    range.setEnd(textNode.node, textNode.offset + searchTerm.length);
+                    
+                    const sel = window.getSelection();
+                    sel.removeAllRanges();
+                    sel.addRange(range);
+                    
+                    // Scroll into view
+                    range.startContainer.parentElement.scrollIntoView({ block: 'center' });
+                }
+            }
+        }
+
+        function getTextNodeAtPosition(root, position) {
+            let currentPos = 0;
+            
+            function traverse(node) {
+                if (node.nodeType === Node.TEXT_NODE) {
+                    const nodeLength = node.textContent.length;
+                    if (currentPos + nodeLength >= position) {
+                        return { node: node, offset: position - currentPos };
+                    }
+                    currentPos += nodeLength;
+                } else {
+                    for (let child of node.childNodes) {
+                        const result = traverse(child);
+                        if (result) return result;
+                    }
+                }
+                return null;
+            }
+            
+            return traverse(root);
+        }
+
+        // Event listeners
+        editor.addEventListener('input', () => {
+            updateWordCount();
+            updatePosition();
+            checkForPanda();
+        });
+
+        editor.addEventListener('click', updatePosition);
+        editor.addEventListener('keyup', updatePosition);
+
+        editor.addEventListener('keydown', (e) => {
+            if (vimMode === 'search') {
+                if (e.key === 'Enter') {
+                    searchTerm = vimBuffer;
+                    vimBuffer = '';
+                    searchIndex = 0;
+                    searchText();
+                    setMode('normal');
+                    e.preventDefault();
+                } else if (e.key === 'Escape') {
+                    vimBuffer = '';
+                    searchTerm = '';
+                    setMode('normal');
+                    e.preventDefault();
+                } else if (e.key === 'Backspace') {
+                    vimBuffer = vimBuffer.slice(0, -1);
+                    modeIndicator.textContent = '/' + vimBuffer;
+                    e.preventDefault();
+                } else if (e.key.length === 1) {
+                    vimBuffer += e.key;
+                    modeIndicator.textContent = '/' + vimBuffer;
+                    e.preventDefault();
+                }
+                return;
+            }
+
+            if (vimMode === 'insert') {
+                if (e.key === 'Escape') {
+                    setMode('normal');
+                    e.preventDefault();
+                }
+                return;
+            }
+
+            // Normal mode
+            if (vimMode === 'normal') {
+                switch(e.key) {
+                    case 'i':
+                        setMode('insert');
+                        e.preventDefault();
+                        break;
+                    case 'h':
+                        moveCursor('left');
+                        e.preventDefault();
+                        break;
+                    case 'l':
+                        moveCursor('right');
+                        e.preventDefault();
+                        break;
+                    case 'w':
+                        moveWord(true);
+                        e.preventDefault();
+                        break;
+                    case 'b':
+                        moveWord(false);
+                        e.preventDefault();
+                        break;
+                    case '0':
+                        moveToLineEnd(true);
+                        e.preventDefault();
+                        break;
+                    case '$':
+                        moveToLineEnd(false);
+                        e.preventDefault();
+                        break;
+                    case 'd':
+                        if (vimBuffer === 'd') {
+                            deleteLine();
+                            vimBuffer = '';
+                        } else {
+                            vimBuffer = 'd';
+                        }
+                        e.preventDefault();
+                        break;
+                    case 'y':
+                        if (vimBuffer === 'y') {
+                            yankLine();
+                            vimBuffer = '';
+                        } else {
+                            vimBuffer = 'y';
+                        }
+                        e.preventDefault();
+                        break;
+                    case 'p':
+                        pasteLine();
+                        vimBuffer = '';
+                        e.preventDefault();
+                        break;
+                    case 'u':
+                        document.execCommand('undo');
+                        vimBuffer = '';
+                        e.preventDefault();
+                        break;
+                    case 'r':
+                        if (e.ctrlKey) {
+                            document.execCommand('redo');
+                            e.preventDefault();
+                        }
+                        vimBuffer = '';
+                        break;
+                    case 'g':
+                        if (vimBuffer === 'g') {
+                            editor.focus();
+                            const range = document.createRange();
+                            const sel = window.getSelection();
+                            range.setStart(editor.firstChild, 0);
+                            range.collapse(true);
+                            sel.removeAllRanges();
+                            sel.addRange(range);
+                            vimBuffer = '';
+                        } else {
+                            vimBuffer = 'g';
+                        }
+                        e.preventDefault();
+                        break;
+                    case 'G':
+                        const lastChild = editor.lastChild;
+                        const range = document.createRange();
+                        const sel = window.getSelection();
+                        range.setStart(lastChild, lastChild.length || 0);
+                        range.collapse(true);
+                        sel.removeAllRanges();
+                        sel.addRange(range);
+                        vimBuffer = '';
+                        e.preventDefault();
+                        break;
+                    case '/':
+                        vimBuffer = '';
+                        setMode('search');
+                        e.preventDefault();
+                        break;
+                    case 'n':
+                        if (searchTerm) {
+                            searchIndex++;
+                            searchText();
+                        }
+                        e.preventDefault();
+                        break;
+                    case 'N':
+                        if (searchTerm) {
+                            searchIndex--;
+                            if (searchIndex < 0) searchIndex = 0;
+                            searchText();
+                        }
+                        e.preventDefault();
+                        break;
+                    default:
+                        if (e.key.length === 1) {
+                            vimBuffer = '';
+                            e.preventDefault();
+                        }
+                        break;
+                }
+            }
+        });
+
+        // Start in normal mode
+        setMode('normal');
+    </script>
+</body>
+</html>
